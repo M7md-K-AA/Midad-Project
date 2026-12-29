@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NotificationsPage — Midad Library</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#8E281F',
+        'light-on-primary': '#F8EFE2',
+        'light-primary-container': '#F2D9D5',
+        'light-on-primary-container': '#4A120D',
+        'light-secondary': '#A47F40',
+        'light-on-secondary': '#151311',
+        'light-secondary-container': '#EFE3CD',
+        'light-on-secondary-container': '#423115',
+        'light-background': '#F8EFE2',
+        'light-on-background': '#221E1A',
+        'light-surface': '#F8EFE2',
+        'light-on-surface': '#221E1A',
+        'light-surface-container-low': '#EADFCE',
+        'light-surface-container': '#EADFCE',
+        'light-surface-container-high': '#E2D4C0',
+        'light-surface-container-highest': '#D9C9B2',
+        'light-on-surface-variant': '#6B5E52',
+        'light-outline': '#6B5E52',
+        'light-outline-variant': '#D4C3A8',
+        'light-success': '#2E6F4E',
+        'light-on-success': '#F8EFE2',
+        'light-warning': '#8C5E14',
+        'light-on-warning': '#F8EFE2',
+        'light-error': '#A83228',
+        'light-on-error': '#F8EFE2',
+        'light-error-container': '#F7D9D6',
+        'light-on-error-container': '#4A120D',
+        'dark-primary': '#C5A059',
+        'dark-on-primary': '#151311',
+        'dark-primary-container': '#3B2F1B',
+        'dark-on-primary-container': '#F0DEC0',
+        'dark-secondary': '#CC745F',
+        'dark-on-secondary': '#151311',
+        'dark-secondary-container': '#38211D',
+        'dark-on-secondary-container': '#EED2CD',
+        'dark-background': '#151311',
+        'dark-on-background': '#EAE4DC',
+        'dark-surface': '#151311',
+        'dark-on-surface': '#EAE4DC',
+        'dark-surface-container-low': '#1F1C18',
+        'dark-surface-container': '#1F1C18',
+        'dark-surface-container-high': '#2A2520',
+        'dark-surface-container-highest': '#2A2520',
+        'dark-on-surface-variant': '#9E9589',
+        'dark-outline': '#857C71',
+        'dark-outline-variant': '#38312A',
+        'dark-success': '#72B08E',
+        'dark-on-success': '#151311',
+        'dark-warning': '#D4A857',
+        'dark-on-warning': '#151311',
+        'dark-error': '#D46A5E',
+        'dark-on-error': '#151311',
+        'dark-error-container': '#421F1B',
+        'dark-on-error-container': '#F2CFCB',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Amiri"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'title': ['"Amiri"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'arabic-title': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'arabic-body': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Playfair+Display:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Tajawal:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; } .parchment-grain { background-image: url("PLACEHOLDER_IMAGE viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"); }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-light-surface dark:bg-dark-surface parchment-grain flex flex-col pb-8" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-4 border-b border-light-secondary/40 dark:border-dark-outline-variant">
+      <a href="../home-light/HomePageLight.html" aria-label="Back to Home" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-secondary/40 dark:border-dark-outline-variant">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Notifications</h1>
+      <button type="button" class="font-label text-label-md text-light-primary dark:text-dark-primary">
+        <span data-design-text-token="label-md">Mark Read</span>
+      </button>
+    </header>
+
+    <main class="flex-1 px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
+      <section class="flex flex-col gap-3">
+        <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Today</h2>
+
+        <article class="p-4 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-secondary/40 ring-1 ring-inset ring-light-secondary/15 dark:border-dark-outline-variant flex items-start gap-3">
+          <span class="w-10 h-10 shrink-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
+          </span>
+          <div class="flex-1 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Return Reminder</h3>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2h ago</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              &#34;Clean Architecture&#34; is due in 2 days (Dec 30). Return at Main Hall Desk 2 or renew in My Borrowings.
+            </p>
+          </div>
+        </article>
+
+        <article class="p-4 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-secondary/40 ring-1 ring-inset ring-light-secondary/15 dark:border-dark-outline-variant flex items-start gap-3">
+          <span class="w-10 h-10 shrink-0 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">inventory_2</span>
+          </span>
+          <div class="flex-1 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Ready for Pickup</h3>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">5h ago</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Your reservation for &#34;Al-Muqaddimah&#34; is ready at Shelf Pickup Counter A.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="flex flex-col gap-3">
+        <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Earlier</h2>
+
+        <article class="p-4 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-secondary/40 ring-1 ring-inset ring-light-secondary/15 dark:border-dark-outline-variant flex items-start gap-3">
+          <span class="w-10 h-10 shrink-0 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-success dark:text-dark-success flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+          </span>
+          <div class="flex-1 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Book Returned</h3>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Dec 24</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              &#34;Kitab al-Manazir&#34; was checked in. Thank you for returning it on time.
+            </p>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
