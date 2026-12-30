@@ -29,6 +29,7 @@ class DummyData {
     shelf: 'B-14',
     language: 'AR / EN',
     editionYear: 1377,
+    price: 18.50,
     synopsis:
         'Written in 1377 by the North African polymath Ibn Khaldun, Al-Muqaddimah is a foundational work on universal history, sociology, economics, and historiography. This annotated university edition includes side-by-side Arabic text and scholarly commentary.',
   );
@@ -45,6 +46,7 @@ class DummyData {
     shelf: 'D-02',
     language: 'EN',
     editionYear: 2017,
+    price: 24.00,
     synopsis:
         'A practical guide to software design. The book explains how to separate business rules from frameworks and how to build systems that are easy to test, change, and maintain.',
   );
@@ -62,6 +64,7 @@ class DummyData {
     shelf: 'B-09',
     language: 'AR / EN',
     editionYear: 1021,
+    price: 21.75,
     synopsis:
         'A landmark work on optics and vision by Ibn al-Haytham. It studies light, reflection, refraction, and how the eye sees objects.',
   );
@@ -78,6 +81,7 @@ class DummyData {
     shelf: 'A-04',
     language: 'AR / EN',
     editionYear: 2020,
+    price: 15.00,
     synopsis:
         'A visual study of Arabic calligraphy through the centuries. It covers scripts, tools, and the history of book making in the region.',
   );
@@ -94,6 +98,7 @@ class DummyData {
     shelf: 'C-11',
     language: 'AR / EN',
     editionYear: 950,
+    price: 19.25,
     synopsis:
         'A selection of texts by Al-Farabi on logic, politics, and the place of knowledge in society. This edition includes a modern introduction.',
   );
@@ -133,25 +138,26 @@ class DummyData {
     return [
       Borrowing(
         book: alMuqaddimah,
-        status: BorrowingStatus.pending,
+        status: BorrowingStatus.preparing,
+        dueDate: now.add(const Duration(days: 14)),
         pickupDate: now,
         pickupDesk: '2',
       ),
       Borrowing(
         book: cleanArchitecture,
-        status: BorrowingStatus.active,
+        status: BorrowingStatus.shipped,
         dueDate: now.add(const Duration(days: 2)),
         pickupDate: now.subtract(const Duration(days: 12)),
       ),
       Borrowing(
         book: calligraphyHeritage,
-        status: BorrowingStatus.active,
+        status: BorrowingStatus.shipped,
         dueDate: DateTime(now.year + 1, 1, 9),
         pickupDate: now.subtract(const Duration(days: 5)),
       ),
       Borrowing(
         book: kitabAlManazir,
-        status: BorrowingStatus.returned,
+        status: BorrowingStatus.received,
         returnedDate: DateTime(now.year, 12, 24),
       ),
     ];

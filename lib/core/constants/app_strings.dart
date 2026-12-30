@@ -94,6 +94,7 @@ class AppStrings {
   static const String available = 'available';
   static const String unavailable = 'unavailable';
   static const String synopsis = 'synopsis';
+  static const String price = 'price';
   static const String borrowNow = 'borrow_now';
   static const String addToCart = 'add_to_cart';
   static const String addedToCart = 'added_to_cart';
@@ -103,6 +104,8 @@ class AppStrings {
   static const String bookingTitle = 'booking_title';
   static const String borrowingRequest = 'borrowing_request';
   static const String pickupDetails = 'pickup_details';
+  static const String location = 'location';
+  static const String locationHint = 'location_hint';
   static const String pickupDate = 'pickup_date';
   static const String returnDate = 'return_date';
   static const String selectReturnDate = 'select_return_date';
@@ -137,14 +140,12 @@ class AppStrings {
   static const String aboutLibrary = 'about_library';
   static const String logoutConfirmTitle = 'logout_confirm_title';
   static const String logoutConfirmMessage = 'logout_confirm_message';
-  static const String tabPending = 'tab_pending';
-  static const String tabActive = 'tab_active';
-  static const String tabReturned = 'tab_returned';
-  static const String statusPending = 'status_pending';
-  static const String statusActive = 'status_active';
-  static const String statusReturned = 'status_returned';
-  static const String statusOverdue = 'status_overdue';
-  static const String statusCancelled = 'status_cancelled';
+  static const String tabPreparing = 'tab_preparing';
+  static const String tabShipped = 'tab_shipped';
+  static const String tabReceived = 'tab_received';
+  static const String statusPreparing = 'status_preparing';
+  static const String statusShipped = 'status_shipped';
+  static const String statusReceived = 'status_received';
   static const String dueDate = 'due_date';
   static const String noBorrowings = 'no_borrowings';
   static const String noFavorites = 'no_favorites';

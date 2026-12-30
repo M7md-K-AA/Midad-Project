@@ -10,7 +10,6 @@ import 'package:midad_project/core/helpers/responsive_helper.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
 import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/theme/app_decorations.dart';
-import 'package:midad_project/core/widgets/manuscript_ornaments.dart';
 import 'package:midad_project/core/widgets/midad_button.dart';
 import 'package:midad_project/core/widgets/midad_states.dart';
 import 'package:midad_project/core/widgets/midad_text_field.dart';
@@ -25,14 +24,16 @@ import 'package:midad_project/pages/common/widgets/section_header.dart';
 class BookingRequest {
   final List<Book> books;
   final DateTime pickupDate;
-  final DateTime returnDate;
+  final String location;
+  final Map<String, DateTime> returnDatesByBookId;
   final PaymentMethod paymentMethod;
   final String? walletPhone;
 
   const BookingRequest({
     required this.books,
     required this.pickupDate,
-    required this.returnDate,
+    required this.location,
+    required this.returnDatesByBookId,
     required this.paymentMethod,
     this.walletPhone,
   });
@@ -59,9 +60,11 @@ class BookBookingPage extends StatefulWidget {
 class _BookBookingPageState extends State<BookBookingPage> {
   final _walletController = TextEditingController();
   final _walletFormKey = GlobalKey<FormState>();
+  final _locationController = TextEditingController();
+  final _locationFormKey = GlobalKey<FormState>();
 
   late DateTime _pickupDate;
-  DateTime? _returnDate;
+  final Map<String, DateTime> _returnDates = {};
   PaymentMethod? _paymentMethod;
   String? _submitError;
   bool _submitting = false;
@@ -77,10 +80,11 @@ class _BookBookingPageState extends State<BookBookingPage> {
   @override
   void dispose() {
     _walletController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickReturnDate() async {
+  Future<void> _pickReturnDate(Book book) async {
     final firstDate = DateTime(
       _pickupDate.year,
       _pickupDate.month,
@@ -91,8 +95,9 @@ class _BookBookingPageState extends State<BookBookingPage> {
       _pickupDate.month,
       _pickupDate.day + 90,
     );
-    final initialDate = _returnDate != null && _returnDate!.isAfter(firstDate)
-        ? _returnDate!
+    final current = _returnDates[book.id];
+    final initialDate = current != null && current.isAfter(firstDate)
+        ? current
         : firstDate;
     final picked = await showDatePicker(
       context: context,
@@ -102,7 +107,7 @@ class _BookBookingPageState extends State<BookBookingPage> {
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _returnDate = picked;
+      _returnDates[book.id] = picked;
       _submitError = null;
     });
   }
@@ -119,8 +124,10 @@ class _BookBookingPageState extends State<BookBookingPage> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    final books = _books;
     final error = AppValidators.validateBookingSubmission(
-      returnDate: _returnDate,
+      location: _locationController.text.trim(),
+      returnDates: [for (final book in books) _returnDates[book.id]],
       paymentMethod: _paymentMethod,
       pickupDate: _pickupDate,
       walletPhone: _walletController.text.trim(),
@@ -128,23 +135,35 @@ class _BookBookingPageState extends State<BookBookingPage> {
 
     if (error != null) {
       final method = _paymentMethod;
+      final hasAllReturnDates = books.isNotEmpty &&
+          books.every((book) =>
+              _returnDates[book.id] != null &&
+              AppValidators.validateReturnDate(
+                    _returnDates[book.id],
+                    pickupDate: _pickupDate,
+                  ) ==
+                  null);
       final isWalletError = method != null &&
           method.requiresWalletPhone &&
-          _returnDate != null;
+          hasAllReturnDates &&
+          _locationController.text.trim().isNotEmpty;
+      final isLocationError =
+          AppValidators.validateRequired(_locationController.text) != null;
       setState(() => _submitError = error);
-      if (isWalletError) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _walletFormKey.currentState?.validate();
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (isLocationError) _locationFormKey.currentState?.validate();
+        if (isWalletError) _walletFormKey.currentState?.validate();
+      });
       MidadSnackBar.showError(context, error);
       return;
     }
 
     final request = BookingRequest(
-      books: _books,
+      books: books,
       pickupDate: _pickupDate,
-      returnDate: _returnDate!,
+      location: _locationController.text.trim(),
+      returnDatesByBookId: Map<String, DateTime>.unmodifiable(_returnDates),
       paymentMethod: _paymentMethod!,
       walletPhone: _paymentMethod!.requiresWalletPhone
           ? _walletController.text.trim()
@@ -216,44 +235,70 @@ class _BookBookingPageState extends State<BookBookingPage> {
                           padding: const EdgeInsets.all(AppSizes.spacingS),
                           decoration:
                               AppDecorations.manuscriptCard(context),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Container(
-                                width: 36,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(
-                                    AppSizes.radiusXS / 2,
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: colors.surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(
+                                        AppSizes.radiusXS / 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.menu_book_rounded,
+                                      size: 18,
+                                      color: colors.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
-                                child: Icon(
-                                  Icons.menu_book_rounded,
-                                  size: 18,
-                                  color: colors.onSurfaceVariant,
-                                ),
+                                  const SizedBox(width: AppSizes.spacingS),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          book.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.titleSmall,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${book.author} \u2022 '
+                                          '${AppStrings.shelf.tr()} ${book.shelf}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: AppSizes.spacingS),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      book.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${book.author} \u2022 '
-                                      '${AppStrings.shelf.tr()} ${book.shelf}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
+                              const SizedBox(height: AppSizes.spacingXS),
+                              _DateTile(
+                                label: AppStrings.returnDate.tr(),
+                                value: _returnDates[book.id] == null
+                                    ? AppStrings.selectReturnDate.tr()
+                                    : DateFormatter.formatDisplayDate(
+                                        context,
+                                        _returnDates[book.id]!,
+                                      ),
+                                icon: Icons.event_rounded,
+                                isPlaceholder: _returnDates[book.id] == null,
+                                isRequired: true,
+                                hasError: _submitError != null &&
+                                    AppValidators.validateReturnDate(
+                                          _returnDates[book.id],
+                                          pickupDate: _pickupDate,
+                                        ) !=
+                                        null,
+                                onTap: () => _pickReturnDate(book),
                               ),
                             ],
                           ),
@@ -261,7 +306,7 @@ class _BookBookingPageState extends State<BookBookingPage> {
                       ),
                     const SizedBox(height: AppSizes.spacingM),
 
-                    // Pickup & return dates
+                    // Pickup date
                     Row(
                       children: [
                         Expanded(
@@ -279,37 +324,13 @@ class _BookBookingPageState extends State<BookBookingPage> {
                       ],
                     ),
                     const SizedBox(height: AppSizes.spacingXS),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _DateTile(
-                            label: AppStrings.pickupDate.tr(),
-                            value: DateFormatter.formatDisplayDate(
-                              context,
-                              _pickupDate,
-                            ),
-                            icon: Icons.calendar_today_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: AppSizes.spacingS),
-                        Expanded(
-                          child: _DateTile(
-                            label: AppStrings.returnDate.tr(),
-                            value: _returnDate == null
-                                ? AppStrings.selectReturnDate.tr()
-                                : DateFormatter.formatDisplayDate(
-                                    context,
-                                    _returnDate!,
-                                  ),
-                            icon: Icons.event_rounded,
-                            isPlaceholder: _returnDate == null,
-                            isRequired: true,
-                            hasError: _submitError != null &&
-                                _returnDate == null,
-                            onTap: _pickReturnDate,
-                          ),
-                        ),
-                      ],
+                    _DateTile(
+                      label: AppStrings.pickupDate.tr(),
+                      value: DateFormatter.formatDisplayDate(
+                        context,
+                        _pickupDate,
+                      ),
+                      icon: Icons.calendar_today_rounded,
                     ),
                     const SizedBox(height: AppSizes.spacingL),
 
@@ -375,50 +396,21 @@ class _BookBookingPageState extends State<BookBookingPage> {
 
                     const SizedBox(height: AppSizes.spacingM),
 
-                    // Pickup location summary card
-                    Container(
-                      padding: const EdgeInsets.all(AppSizes.spacingM),
-                      decoration: AppDecorations.manuscriptCard(context),
-                      child: Stack(
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.location_on_outlined,
-                                size: 22,
-                                color: colors.secondary,
-                              ),
-                              const SizedBox(width: AppSizes.spacingS),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      AppStrings.pickupLocationValue.tr(),
-                                      style: textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      AppStrings.pickupHoursValue.tr(),
-                                      style: textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          PositionedDirectional(
-                            top: 0,
-                            end: 0,
-                            child: IgnorePointer(
-                              child: ManuscriptOrnament(
-                                size: 20,
-                                opacity: 0.28,
-                              ),
-                            ),
-                          ),
-                        ],
+                    // Delivery / pickup location
+                    Form(
+                      key: _locationFormKey,
+                      child: MidadTextField(
+                        controller: _locationController,
+                        label: AppStrings.location.tr(),
+                        hint: AppStrings.locationHint.tr(),
+                        prefixIcon: Icons.location_on_outlined,
+                        validator: AppValidators.validateRequired,
+                        onChanged: (_) {
+                          if (_submitError != null) {
+                            setState(() => _submitError = null);
+                            _locationFormKey.currentState?.validate();
+                          }
+                        },
                       ),
                     ),
                   ],

@@ -33,17 +33,15 @@ class _MyBorrowingsPageState extends State<MyBorrowingsPage> {
     switch (tabIndex) {
       case 0:
         return _all
-            .where((item) => item.status == BorrowingStatus.pending)
+            .where((item) => item.status == BorrowingStatus.preparing)
             .toList();
       case 1:
         return _all
-            .where((item) =>
-                item.status == BorrowingStatus.active ||
-                item.status == BorrowingStatus.overdue)
+            .where((item) => item.status == BorrowingStatus.shipped)
             .toList();
       default:
         return _all
-            .where((item) => item.status == BorrowingStatus.returned)
+            .where((item) => item.status == BorrowingStatus.received)
             .toList();
     }
   }
@@ -54,9 +52,9 @@ class _MyBorrowingsPageState extends State<MyBorrowingsPage> {
     final textTheme = context.textTheme;
     final items = _itemsFor(_tabIndex);
     final tabLabels = [
-      AppStrings.tabPending.tr(),
-      AppStrings.tabActive.tr(),
-      AppStrings.tabReturned.tr(),
+      AppStrings.tabPreparing.tr(),
+      AppStrings.tabShipped.tr(),
+      AppStrings.tabReceived.tr(),
     ];
 
     return ParchmentScaffold(
@@ -210,69 +208,32 @@ class _BorrowingCard extends StatelessWidget {
     final textTheme = context.textTheme;
     final status = borrowing.status;
 
-    if (status == BorrowingStatus.pending && borrowing.pickupDate != null) {
-      final date = DateFormatter.formatDisplayDate(
-        context,
-        borrowing.pickupDate!,
+    String? info;
+    if (status == BorrowingStatus.received && borrowing.returnedDate != null) {
+      info = AppStrings.returnedOn.tr(
+        args: [
+          DateFormatter.formatDisplayDate(context, borrowing.returnedDate!),
+        ],
       );
-      return [
-        Text(
-          AppStrings.pickupInfo.tr(
-            args: [date, borrowing.pickupDesk ?? '-'],
-          ),
-          style: textTheme.bodySmall,
-        ),
-        const SizedBox(height: AppSizes.spacingXS),
-        MidadStatusLabel(label: AppStrings.readyForPickupBadge.tr()),
-      ];
-    }
-
-    if (status == BorrowingStatus.returned) {
-      final date = borrowing.returnedDate != null
-          ? DateFormatter.formatDisplayDate(context, borrowing.returnedDate!)
-          : '';
-      return [
-        Text(
-          AppStrings.returnedOn.tr(args: [date]),
-          style: textTheme.bodySmall,
-        ),
-        const SizedBox(height: AppSizes.spacingXS),
-        MidadStatusLabel(label: AppStrings.returnedOnTimeBadge.tr()),
-      ];
-    }
-
-    // Active / overdue / cancelled
-    final dueDate = borrowing.dueDate;
-    final dueText = dueDate != null
-        ? AppStrings.dueOn.tr(
-            args: [DateFormatter.formatDisplayDate(context, dueDate)],
-          )
-        : AppStrings.unavailable.tr();
-    String badgeLabel = borrowing.status.labelKey.tr();
-    var badgeTone = MidadStatusTone.success;
-    if (status == BorrowingStatus.overdue ||
-        status == BorrowingStatus.cancelled) {
-      badgeTone = MidadStatusTone.error;
-    }
-    if (dueDate != null) {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final due = DateTime(dueDate.year, dueDate.month, dueDate.day);
-      final daysLeft = due.difference(today).inDays;
-      if (daysLeft > 0 && daysLeft <= 7) {
-        badgeLabel = AppStrings.dueInDays.tr(args: ['$daysLeft']);
-        if (badgeTone != MidadStatusTone.error) {
-          badgeTone = MidadStatusTone.warning;
-        }
-      } else if (status == BorrowingStatus.active) {
-        badgeLabel = AppStrings.activeLoanBadge.tr();
-      }
+    } else if (borrowing.dueDate != null) {
+      info = AppStrings.dueOn.tr(
+        args: [
+          DateFormatter.formatDisplayDate(context, borrowing.dueDate!),
+        ],
+      );
     }
 
     return [
-      Text(dueText, style: textTheme.bodySmall),
-      const SizedBox(height: AppSizes.spacingXS),
-      MidadStatusLabel(label: badgeLabel, tone: badgeTone),
+      if (info != null) ...[
+        Text(info, style: textTheme.bodySmall),
+        const SizedBox(height: AppSizes.spacingXS),
+      ],
+      MidadStatusLabel(
+        label: status.labelKey.tr(),
+        tone: status == BorrowingStatus.preparing
+            ? MidadStatusTone.warning
+            : MidadStatusTone.success,
+      ),
     ];
   }
 }

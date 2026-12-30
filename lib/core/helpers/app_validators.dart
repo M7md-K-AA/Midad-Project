@@ -98,13 +98,29 @@ class AppValidators {
   /// Master guard for BookBookingPage before allowing a borrow request submission.
   /// Returns null if valid, or a localized error message otherwise.
   static String? validateBookingSubmission({
-    required DateTime? returnDate,
+    required String? location,
+    required List<DateTime?> returnDates,
     required PaymentMethod? paymentMethod,
     DateTime? pickupDate,
     String? walletPhone,
   }) {
-    final dateError = validateReturnDate(returnDate, pickupDate: pickupDate);
-    if (dateError != null) return dateError;
+    final locationError = validateRequired(location);
+    if (locationError != null) return locationError;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final pickupDay = pickupDate == null
+        ? today
+        : DateTime(pickupDate.year, pickupDate.month, pickupDate.day);
+    final reference = pickupDay.isAfter(today) ? pickupDay : today;
+
+    if (returnDates.isEmpty) {
+      return AppStrings.valReturnDateRequired.tr();
+    }
+    for (final returnDate in returnDates) {
+      final dateError = validateReturnDate(returnDate, pickupDate: reference);
+      if (dateError != null) return dateError;
+    }
 
     if (paymentMethod == null) {
       return AppStrings.valPaymentMethodRequired.tr();

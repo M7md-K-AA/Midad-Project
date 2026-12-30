@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
-import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/theme/app_decorations.dart';
 import 'package:midad_project/core/widgets/manuscript_ornaments.dart';
 import 'package:midad_project/core/widgets/midad_button.dart';
@@ -20,7 +19,6 @@ class BookDetailsPage extends StatefulWidget {
   final bool initialFavorite;
   final ValueChanged<bool>? onFavoriteChanged;
   final VoidCallback? onAddToCart;
-  final VoidCallback? onBorrowNow;
 
   const BookDetailsPage({
     super.key,
@@ -28,7 +26,6 @@ class BookDetailsPage extends StatefulWidget {
     this.initialFavorite = false,
     this.onFavoriteChanged,
     this.onAddToCart,
-    this.onBorrowNow,
   });
 
   @override
@@ -60,15 +57,6 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   void _addToCart() {
     widget.onAddToCart?.call();
     MidadSnackBar.showSuccess(context, AppStrings.addedToCart.tr());
-  }
-
-  void _borrowNow() {
-    final onBorrowNow = widget.onBorrowNow;
-    if (onBorrowNow != null) {
-      onBorrowNow();
-    } else {
-      context.pushNamed(AppRoutes.bookBooking, arguments: [_book]);
-    }
   }
 
   @override
@@ -205,6 +193,24 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                                     ? MidadStatusTone.success
                                     : MidadStatusTone.error,
                               ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.sell_outlined,
+                                    size: 18,
+                                    color: colors.secondary,
+                                  ),
+                                  const SizedBox(width: AppSizes.spacingXXS),
+                                  Text(
+                                    '${AppStrings.price.tr()}: '
+                                    '\$${book.price.toStringAsFixed(2)}',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: colors.secondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ],
@@ -281,25 +287,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                 ),
               ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: MidadButton(
-                    label: AppStrings.addToCart.tr(),
-                    icon: Icons.shopping_bag_outlined,
-                    variant: MidadButtonVariant.outlined,
-                    onPressed: book.isAvailable ? _addToCart : null,
-                  ),
-                ),
-                const SizedBox(width: AppSizes.spacingS),
-                Expanded(
-                  child: MidadButton(
-                    label: AppStrings.borrowNow.tr(),
-                    icon: Icons.menu_book_rounded,
-                    onPressed: book.isAvailable ? _borrowNow : null,
-                  ),
-                ),
-              ],
+            child: MidadButton(
+              label: AppStrings.addToCart.tr(),
+              icon: Icons.shopping_bag_outlined,
+              variant: MidadButtonVariant.primary,
+              onPressed: book.isAvailable ? _addToCart : null,
             ),
           ),
         ],

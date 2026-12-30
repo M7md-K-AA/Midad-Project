@@ -14,6 +14,7 @@ class Book {
   final String shelf;
   final String language;
   final int editionYear;
+  final double price;
   final String synopsis;
 
   const Book({
@@ -30,6 +31,7 @@ class Book {
     required this.shelf,
     required this.language,
     this.editionYear = 2024,
+    this.price = 0.0,
     this.synopsis = '',
   });
 
