@@ -1,135 +1,177 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:midad_project/blocs/blocs.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/helpers/date_formatter.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
+import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/theme/app_decorations.dart';
 import 'package:midad_project/core/widgets/midad_states.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
-import 'package:midad_project/models/app_notification_model.dart';
-import 'package:midad_project/models/dummy_data.dart';
+import 'package:midad_project/models/models.dart';
 import 'package:midad_project/pages/auth/widgets/auth_header.dart';
 import 'package:midad_project/pages/common/widgets/section_header.dart';
 
 class NotificationsPage extends StatefulWidget {
-  final List<AppNotification> notifications;
-  final VoidCallback? onMarkAllRead;
-
-  const NotificationsPage({
-    super.key,
-    List<AppNotification>? notifications,
-    this.onMarkAllRead,
-  }) : notifications = notifications ?? const [],
-      _useDummy = notifications == null;
-
-  final bool _useDummy;
+  const NotificationsPage({super.key});
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
-  final Set<int> _readIndexes = {};
-
-  List<AppNotification> get _items {
-    // Keep the list from DummyData when none is passed.
-    return widget._useDummy ? DummyData.notifications() : widget.notifications;
+  @override
+  void initState() {
+    super.initState();
+    context.read<NotificationsBloc>().add(const LoadNotificationsEvent());
   }
 
-  void _markAllRead() {
-    setState(() {
-      for (var i = 0; i < _items.length; i++) {
-        _readIndexes.add(i);
+  void _openNotification(NotificationModel item) {
+    context.read<NotificationsBloc>().add(MarkNotificationReadEvent(item.id));
+    if (item.data.orderId != null) {
+      context.pushNamed(AppRoutes.myBorrowings);
+      return;
+    }
+    final bookId = item.data.bookId;
+    if (bookId == null) return;
+    for (final book in context.read<BooksBloc>().state.books) {
+      if (book.id == bookId) {
+        context.pushNamed(AppRoutes.bookDetails, arguments: book);
+        return;
       }
-    });
-    widget.onMarkAllRead?.call();
+    }
+  }
+
+  Future<void> _refresh() async {
+    final bloc = context.read<NotificationsBloc>();
+    final completed = bloc.stream
+        .skipWhile((state) => !state.isLoading)
+        .firstWhere((state) => !state.isLoading);
+    bloc.add(const LoadNotificationsEvent());
+    await completed;
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final textTheme = context.textTheme;
-    final items = _items;
-    final todayItems = <int>[];
-    final earlierItems = <int>[];
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].isToday) {
-        todayItems.add(i);
-      } else {
-        earlierItems.add(i);
-      }
-    }
+    return BlocConsumer<NotificationsBloc, NotificationsState>(
+      listener: (context, state) {
+        if (state.errorMessage == null ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        MidadSnackBar.showError(context, state.errorMessage!);
+      },
+      builder: (context, state) {
+        final items = state.notifications;
+        final todayItems = <NotificationModel>[];
+        final earlierItems = <NotificationModel>[];
+        final now = DateTime.now();
+        for (final item in items) {
+          final createdAt = item.createdAt;
+          if (createdAt != null &&
+              createdAt.year == now.year &&
+              createdAt.month == now.month &&
+              createdAt.day == now.day) {
+            todayItems.add(item);
+          } else {
+            earlierItems.add(item);
+          }
+        }
 
-    return ParchmentScaffold(
-      body: Column(
-        children: [
-          MidadPageHeader(
-            title: AppStrings.notifications.tr(),
-            leading: MidadBackButton(),
-            trailing: TextButton(
-              onPressed: _markAllRead,
-              style: TextButton.styleFrom(
-                foregroundColor: colors.primary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSizes.spacingXS,
-                  vertical: AppSizes.spacingXXS,
-                ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                AppStrings.markRead.tr(),
-                style: textTheme.labelLarge?.copyWith(color: colors.primary),
-              ),
-            ),
-          ),
-          Expanded(
-            child: items.isEmpty
-                ? MidadEmptyWidget(
-                    icon: Icons.notifications_none_rounded,
-                    title: AppStrings.noNotifications.tr(),
-                  )
-                : ListView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      AppSizes.pagePadding,
-                      AppSizes.spacingXS,
-                      AppSizes.pagePadding,
-                      AppSizes.spacingL,
+        return ParchmentScaffold(
+          body: Column(
+            children: [
+              MidadPageHeader(
+                title: AppStrings.notifications.tr(),
+                leading: MidadBackButton(),
+                trailing: TextButton(
+                  onPressed:
+                      state.isMarkingAllRead ||
+                          state.unreadNotifications.isEmpty
+                      ? null
+                      : () => context.read<NotificationsBloc>().add(
+                          const MarkAllNotificationsReadEvent(),
+                        ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.colors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.spacingXS,
+                      vertical: AppSizes.spacingXXS,
                     ),
-                    children: [
-                      if (todayItems.isNotEmpty) ...[
-                        _SectionLabel(label: AppStrings.today.tr()),
-                        for (final index in todayItems)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSizes.spacingS,
-                            ),
-                            child: _NotificationCard(
-                              item: items[index],
-                              isRead: _readIndexes.contains(index),
-                            ),
-                          ),
-                      ],
-                      if (earlierItems.isNotEmpty) ...[
-                        const SizedBox(height: AppSizes.spacingS),
-                        _SectionLabel(label: AppStrings.earlier.tr()),
-                        for (final index in earlierItems)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSizes.spacingS,
-                            ),
-                            child: _NotificationCard(
-                              item: items[index],
-                              isRead: _readIndexes.contains(index),
-                            ),
-                          ),
-                      ],
-                    ],
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
+                  child: Text(
+                    AppStrings.markRead.tr(),
+                    style: context.textTheme.labelLarge?.copyWith(
+                      color: context.colors.primary,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: state.isLoading && items.isEmpty
+                    ? const MidadLoadingWidget()
+                    : state.errorMessage != null && items.isEmpty
+                    ? MidadErrorWidget(
+                        message: state.errorMessage!,
+                        onRetry: () => context.read<NotificationsBloc>().add(
+                          const LoadNotificationsEvent(),
+                        ),
+                      )
+                    : items.isEmpty
+                    ? MidadEmptyWidget(
+                        icon: Icons.notifications_none_rounded,
+                        title: AppStrings.noNotifications.tr(),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            AppSizes.pagePadding,
+                            AppSizes.spacingXS,
+                            AppSizes.pagePadding,
+                            AppSizes.spacingL,
+                          ),
+                          children: [
+                            if (todayItems.isNotEmpty) ...[
+                              _SectionLabel(label: AppStrings.today.tr()),
+                              for (final item in todayItems)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSizes.spacingS,
+                                  ),
+                                  child: _NotificationCard(
+                                    item: item,
+                                    onTap: () => _openNotification(item),
+                                  ),
+                                ),
+                            ],
+                            if (earlierItems.isNotEmpty) ...[
+                              const SizedBox(height: AppSizes.spacingS),
+                              _SectionLabel(label: AppStrings.earlier.tr()),
+                              for (final item in earlierItems)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSizes.spacingS,
+                                  ),
+                                  child: _NotificationCard(
+                                    item: item,
+                                    onTap: () => _openNotification(item),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -149,79 +191,83 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _NotificationCard extends StatelessWidget {
-  final AppNotification item;
-  final bool isRead;
+  final NotificationModel item;
+  final VoidCallback onTap;
 
-  const _NotificationCard({required this.item, required this.isRead});
+  const _NotificationCard({required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final textTheme = context.textTheme;
-    final accent = item.isToday ? colors.primary : colors.secondary;
+    final isRead = item.isRead;
+    final accent = item.isReturnReminder ? colors.primary : colors.secondary;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.spacingM),
-      decoration: AppDecorations.manuscriptCard(context),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isRead
-                  ? colors.surfaceContainerHigh
-                  : accent.withValues(alpha: context.isDark ? 0.18 : 0.12),
-            ),
-            child: Icon(
-              item.icon,
-              size: 20,
-              color: isRead ? colors.onSurfaceVariant : accent,
-            ),
-          ),
-          const SizedBox(width: AppSizes.spacingS),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppSizes.radiusS),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+        child: Container(
+          padding: const EdgeInsets.all(AppSizes.spacingM),
+          decoration: AppDecorations.manuscriptCard(context),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isRead
+                      ? colors.surfaceContainerHigh
+                      : accent.withValues(alpha: context.isDark ? 0.18 : 0.12),
+                ),
+                child: Icon(
+                  item.isReturnReminder
+                      ? Icons.event_available_outlined
+                      : Icons.notifications_outlined,
+                  size: 20,
+                  color: isRead ? colors.onSurfaceVariant : accent,
+                ),
+              ),
+              const SizedBox(width: AppSizes.spacingS),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        item.titleKey.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleMedium,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.data.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: AppSizes.spacingXS),
+                        Text(_timeLabel(context), style: textTheme.bodySmall),
+                      ],
                     ),
-                    const SizedBox(width: AppSizes.spacingXS),
-                    Text(
-                      _timeLabel(context),
-                      style: textTheme.bodySmall,
-                    ),
+                    const SizedBox(height: AppSizes.spacingXXS),
+                    Text(item.data.message, style: textTheme.bodyMedium),
                   ],
                 ),
-                const SizedBox(height: AppSizes.spacingXXS),
-                Text(
-                  item.bodyKey.tr(),
-                  style: textTheme.bodyMedium,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   String _timeLabel(BuildContext context) {
-    if (item.timeKey != null) return item.timeKey!.tr();
-    if (item.date != null) {
-      return DateFormatter.formatDisplayDate(context, item.date!);
-    }
-    return '';
+    final createdAt = item.createdAt;
+    return createdAt == null
+        ? ''
+        : DateFormatter.formatDisplayDate(context, createdAt);
   }
 }

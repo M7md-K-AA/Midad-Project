@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:midad_project/core/di/service_locator.dart';
+import 'package:midad_project/services/auth_service.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/helpers/app_validators.dart';
@@ -20,7 +22,7 @@ class AccountInfoPage extends StatefulWidget {
   final String phone;
   final String memberId;
   final Future<void> Function(String fullName, String email, String phone)?
-      onSave;
+  onSave;
   final bool isLoading;
 
   const AccountInfoPage({
@@ -43,13 +45,18 @@ class _AccountInfoPageState extends State<AccountInfoPage> {
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
   bool _saving = false;
+  String? _cachedMemberId;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.fullName);
+    final user = sl<AuthService>().getCachedUser();
+    _nameController = TextEditingController(
+      text: user?.name ?? widget.fullName,
+    );
     _emailController = TextEditingController(text: widget.email);
-    _phoneController = TextEditingController(text: widget.phone);
+    _phoneController = TextEditingController(text: user?.phone ?? widget.phone);
+    _cachedMemberId = user?.id.toString();
   }
 
   @override
@@ -152,7 +159,7 @@ class _AccountInfoPageState extends State<AccountInfoPage> {
                       const SizedBox(height: AppSizes.spacingS),
                       Text(
                         AppStrings.universityMemberId.tr(
-                          args: [widget.memberId],
+                          args: [_cachedMemberId ?? widget.memberId],
                         ),
                         textAlign: TextAlign.center,
                         style: textTheme.bodyMedium,

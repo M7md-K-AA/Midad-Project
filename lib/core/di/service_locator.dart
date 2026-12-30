@@ -1,6 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:midad_project/blocs/auth_bloc/auth_bloc.dart';
+import 'package:midad_project/blocs/blocs.dart';
 import '../blocs/theme_bloc/theme_bloc.dart';
 import '../network/dio_client.dart';
 import '../services/cache_service.dart';
@@ -45,5 +47,16 @@ Future<void> initServiceLocator() async {
   );
 
   // 5. Feature BLoCs (Antigravity registers feature BLoCs here)
-  // sl.registerFactory<AuthBloc>(() => AuthBloc(sl()));
+  sl.registerFactory<AuthBloc>(() => AuthBloc(sl<AuthService>()));
+  sl.registerFactory<BooksBloc>(
+    () => BooksBloc(sl<BookService>(), sl<CategoryService>(), sl()),
+  );
+  sl.registerFactory<CartBloc>(() => CartBloc());
+  sl.registerFactory<BorrowingsBloc>(
+    () => BorrowingsBloc(sl<BorrowOrderService>()),
+  );
+  sl.registerFactory<FavoritesBloc>(() => FavoritesBloc(sl<FavoriteService>()));
+  sl.registerFactory<NotificationsBloc>(
+    () => NotificationsBloc(sl<NotificationService>()),
+  );
 }

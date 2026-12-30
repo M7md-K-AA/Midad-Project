@@ -1,9 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:midad_project/blocs/blocs.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
-import 'package:midad_project/models/dummy_data.dart';
 import 'package:midad_project/pages/cart/cart_page.dart';
 import 'package:midad_project/pages/home/home_page.dart';
 import 'package:midad_project/pages/profile/profile_page.dart';
@@ -11,13 +12,8 @@ import 'package:midad_project/pages/search/search_page.dart';
 
 class MainShellPage extends StatefulWidget {
   final int initialIndex;
-  final int cartCount;
 
-  const MainShellPage({
-    super.key,
-    this.initialIndex = 0,
-    this.cartCount = 0,
-  });
+  const MainShellPage({super.key, this.initialIndex = 0});
 
   @override
   State<MainShellPage> createState() => _MainShellPageState();
@@ -25,15 +21,14 @@ class MainShellPage extends StatefulWidget {
 
 class _MainShellPageState extends State<MainShellPage> {
   late int _currentIndex;
-  late int _cartCount;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, 3);
-    _cartCount = widget.cartCount > 0
-        ? widget.cartCount
-        : DummyData.cartBooks.length;
+    context.read<BooksBloc>().add(const LoadHomeCatalogEvent());
+    context.read<FavoritesBloc>().add(const LoadFavoritesEvent());
+    context.read<NotificationsBloc>().add(const LoadNotificationsEvent());
   }
 
   @override
@@ -43,64 +38,58 @@ class _MainShellPageState extends State<MainShellPage> {
         ? colors.outlineVariant
         : colors.secondary.withValues(alpha: 0.40);
 
-    return ParchmentScaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          HomePage(
-            embedded: true,
-            onSearchTap: () => setState(() => _currentIndex = 1),
-          ),
-          const SearchPage(embedded: true),
-          CartPage(
-            embedded: true,
-            onRemove: (book) => setState(() {
-              if (_cartCount > 0) _cartCount--;
-            }),
-            onConfirmAll: (books) => setState(() {
-              _cartCount = 0;
-            }),
-          ),
-          const ProfilePage(embedded: true),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          border: Border(top: BorderSide(color: borderColor, width: 1)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) =>
-              setState(() => _currentIndex = index),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home_rounded),
-              label: AppStrings.navHome.tr(),
+    return BlocBuilder<CartBloc, CartState>(
+      builder: (context, cartState) => ParchmentScaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            HomePage(
+              embedded: true,
+              onSearchTap: () => setState(() => _currentIndex = 1),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.search_rounded),
-              selectedIcon: const Icon(Icons.search_rounded),
-              label: AppStrings.navSearch.tr(),
-            ),
-            NavigationDestination(
-              icon: _CartIcon(
-                count: _cartCount,
-                icon: Icons.shopping_bag_outlined,
-              ),
-              selectedIcon: _CartIcon(
-                count: _cartCount,
-                icon: Icons.shopping_bag_rounded,
-              ),
-              label: AppStrings.navCart.tr(),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.person_outline_rounded),
-              selectedIcon: const Icon(Icons.person_rounded),
-              label: AppStrings.navProfile.tr(),
-            ),
+            const SearchPage(embedded: true),
+            const CartPage(embedded: true),
+            const ProfilePage(embedded: true),
           ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            border: Border(top: BorderSide(color: borderColor, width: 1)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (index) =>
+                setState(() => _currentIndex = index),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
+                label: AppStrings.navHome.tr(),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.search_rounded),
+                selectedIcon: const Icon(Icons.search_rounded),
+                label: AppStrings.navSearch.tr(),
+              ),
+              NavigationDestination(
+                icon: _CartIcon(
+                  count: cartState.count,
+                  icon: Icons.shopping_bag_outlined,
+                ),
+                selectedIcon: _CartIcon(
+                  count: cartState.count,
+                  icon: Icons.shopping_bag_rounded,
+                ),
+                label: AppStrings.navCart.tr(),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.person_outline_rounded),
+                selectedIcon: const Icon(Icons.person_rounded),
+                label: AppStrings.navProfile.tr(),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:midad_project/blocs/auth_bloc/auth_bloc.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/helpers/app_validators.dart';
@@ -10,8 +12,9 @@ import 'package:midad_project/core/helpers/responsive_helper.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
 import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/widgets/midad_button.dart';
+import 'package:midad_project/core/widgets/midad_states.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
-import 'package:midad_project/core/widgets/success_page.dart';
+import 'package:midad_project/core/routing/app_router.dart';
 import 'package:midad_project/pages/auth/widgets/auth_header.dart';
 import 'package:midad_project/pages/auth/widgets/otp_input.dart';
 
@@ -23,10 +26,7 @@ class OtpPageArgs {
   final String? phone;
   final OtpPurpose purpose;
 
-  const OtpPageArgs({
-    this.phone,
-    this.purpose = OtpPurpose.forgotPassword,
-  });
+  const OtpPageArgs({this.phone, this.purpose = OtpPurpose.forgotPassword});
 }
 
 class OtpPage extends StatefulWidget {
@@ -36,22 +36,12 @@ class OtpPage extends StatefulWidget {
   /// Which flow opened this screen. Controls the post-verify navigation.
   final OtpPurpose purpose;
 
-  /// BLoC-ready hook. Return `true` on success, `false` on invalid code.
-  /// When null, a valid code navigates to [AppRoutes.resetPassword].
-  final Future<bool> Function(String code)? onVerify;
-
-  /// BLoC-ready hook for resending the code.
-  final VoidCallback? onResend;
-
-  /// External loading flag (e.g. from a BLoC state).
   final bool isLoading;
 
   const OtpPage({
     super.key,
     this.phone,
     this.purpose = OtpPurpose.forgotPassword,
-    this.onVerify,
-    this.onResend,
     this.isLoading = false,
   });
 
@@ -64,7 +54,6 @@ class _OtpPageState extends State<OtpPage> {
 
   String _code = '';
   String? _errorText;
-  bool _submitting = false;
   int _secondsLeft = _resendSeconds;
   Timer? _timer;
 
@@ -103,7 +92,7 @@ class _OtpPageState extends State<OtpPage> {
     return '${phone.substring(0, 4)} *** ${phone.substring(phone.length - 3)}';
   }
 
-  Future<void> _verify() async {
+  void _verify() {
     FocusScope.of(context).unfocus();
     final validationError = AppValidators.validateOtp(
       _code,
@@ -114,45 +103,12 @@ class _OtpPageState extends State<OtpPage> {
       return;
     }
 
-    final onVerify = widget.onVerify;
-    if (onVerify == null) {
-      _goNext();
-      return;
-    }
-
     setState(() {
-      _submitting = true;
       _errorText = null;
     });
-    try {
-      final success = await onVerify(_code);
-      if (!mounted) return;
-      if (success) {
-        _goNext();
-      } else {
-        setState(() => _errorText = AppStrings.wrongOtp.tr());
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  void _goNext() {
-    if (widget.purpose == OtpPurpose.register) {
-      context.pushNamedAndRemoveUntil(
-        AppRoutes.success,
-        arguments: SuccessPageArgs(
-          title: AppStrings.successRegisterTitle.tr(),
-          subtitle: AppStrings.successRegisterSubtitle.tr(),
-          buttonLabel: AppStrings.goToLogin.tr(),
-          nextRoute: AppRoutes.login,
-          clearStack: true,
-          autoRedirectAfter: const Duration(seconds: 2),
-        ),
-      );
-    } else {
-      context.pushNamed(AppRoutes.resetPassword);
-    }
+    context.read<AuthBloc>().add(
+      VerifyResetCodeRequested(phone: widget.phone ?? '', code: _code),
+    );
   }
 
   void _resend() {
@@ -161,8 +117,9 @@ class _OtpPageState extends State<OtpPage> {
       _code = '';
       _errorText = null;
     });
-    widget.onResend?.call();
-    _startTimer();
+    context.read<AuthBloc>().add(
+      ForgotPasswordRequested(phone: widget.phone ?? '', isResend: true),
+    );
   }
 
   @override
@@ -172,96 +129,115 @@ class _OtpPageState extends State<OtpPage> {
     final minutes = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
     final seconds = (_secondsLeft % 60).toString().padLeft(2, '0');
 
-    return ParchmentScaffold(
-      body: ResponsiveHelper.constrainForm(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pageMargin,
-            vertical: AppSizes.spacingL,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AuthHeader(
-                showBackButton: true,
-                title: AppStrings.otpTitle.tr(),
-                subtitle: AppStrings.otpSubtitle.tr(),
-              ),
-              if (_maskedPhone.isNotEmpty) ...[
-                const SizedBox(height: AppSizes.spacingXS),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    _maskedPhone,
-                    textDirection: ui.TextDirection.ltr,
-                    textAlign: TextAlign.start,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+    return BlocConsumer<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        if (state is AuthCodeVerified) {
+          context.pushNamed(
+            AppRoutes.resetPassword,
+            arguments: ResetPasswordArgs(
+              phone: state.phone,
+              resetToken: state.resetToken,
+            ),
+          );
+        } else if (state is AuthOtpResent) {
+          MidadSnackBar.showSuccess(context, state.message);
+          _startTimer();
+        } else if (state is AuthError) {
+          setState(() => _errorText = state.message);
+        }
+      },
+      builder: (context, authState) => ParchmentScaffold(
+        body: ResponsiveHelper.constrainForm(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.pageMargin,
+              vertical: AppSizes.spacingL,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  showBackButton: true,
+                  title: AppStrings.otpTitle.tr(),
+                  subtitle: AppStrings.otpSubtitle.tr(),
                 ),
-              ],
-              const SizedBox(height: AppSizes.spacingL),
-              OtpInput(
-                length: AppSizes.otpLength,
-                hasError: _errorText != null,
-                onChanged: (value) {
-                  _code = value;
-                  if (_errorText != null) {
-                    setState(() => _errorText = null);
-                  }
-                },
-              ),
-              const SizedBox(height: AppSizes.spacingM),
-              Row(
-                children: [
-                  Expanded(
+                if (_maskedPhone.isNotEmpty) ...[
+                  const SizedBox(height: AppSizes.spacingXS),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      '${AppStrings.resendIn.tr()} $minutes:$seconds',
-                      style: textTheme.bodySmall?.copyWith(
+                      _maskedPhone,
+                      textDirection: ui.TextDirection.ltr,
+                      textAlign: TextAlign.start,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _secondsLeft == 0 ? _resend : null,
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.primary,
-                      disabledForegroundColor:
-                          colors.onSurfaceVariant.withValues(alpha: 0.5),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.spacingXS,
-                        vertical: AppSizes.spacingXXS,
+                ],
+                const SizedBox(height: AppSizes.spacingL),
+                OtpInput(
+                  length: AppSizes.otpLength,
+                  hasError: _errorText != null,
+                  onChanged: (value) {
+                    _code = value;
+                    if (_errorText != null) {
+                      setState(() => _errorText = null);
+                    }
+                  },
+                ),
+                const SizedBox(height: AppSizes.spacingM),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${AppStrings.resendIn.tr()} $minutes:$seconds',
+                        style: textTheme.bodySmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text(
-                      AppStrings.resendCode.tr(),
-                      style: textTheme.labelLarge?.copyWith(
-                        color: _secondsLeft == 0
-                            ? colors.primary
-                            : colors.onSurfaceVariant.withValues(alpha: 0.5),
+                    TextButton(
+                      onPressed: _secondsLeft == 0 ? _resend : null,
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.primary,
+                        disabledForegroundColor: colors.onSurfaceVariant
+                            .withValues(alpha: 0.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSizes.spacingXS,
+                          vertical: AppSizes.spacingXXS,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        AppStrings.resendCode.tr(),
+                        style: textTheme.labelLarge?.copyWith(
+                          color: _secondsLeft == 0
+                              ? colors.primary
+                              : colors.onSurfaceVariant.withValues(alpha: 0.5),
+                        ),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: AppSizes.spacingM),
+                MidadButton(
+                  label: AppStrings.verifyCode.tr(),
+                  onPressed: _verify,
+                  isLoading: widget.isLoading || authState is AuthLoading,
+                ),
+                if (_errorText != null) ...[
+                  const SizedBox(height: AppSizes.spacingL),
+                  _OtpErrorBanner(
+                    message: _errorText!,
+                    onDismiss: () => setState(() => _errorText = null),
                   ),
                 ],
-              ),
-              const SizedBox(height: AppSizes.spacingM),
-              MidadButton(
-                label: AppStrings.verifyCode.tr(),
-                onPressed: _verify,
-                isLoading: widget.isLoading || _submitting,
-              ),
-              if (_errorText != null) ...[
-                const SizedBox(height: AppSizes.spacingL),
-                _OtpErrorBanner(
-                  message: _errorText!,
-                  onDismiss: () => setState(() => _errorText = null),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

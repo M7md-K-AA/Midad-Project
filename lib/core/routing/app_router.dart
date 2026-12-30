@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
 import 'package:midad_project/core/widgets/success_page.dart';
-import 'package:midad_project/models/book_model.dart';
+import 'package:midad_project/models/models.dart';
 import 'package:midad_project/pages/auth/change_password_page.dart';
 import 'package:midad_project/pages/auth/forgot_password_page.dart';
 import 'package:midad_project/pages/auth/login_page.dart';
@@ -26,12 +26,26 @@ import 'package:midad_project/pages/settings/settings_page.dart';
 import 'package:midad_project/pages/shell/main_shell_page.dart';
 import 'package:midad_project/pages/splash_page.dart';
 
+class ResetPasswordArgs {
+  final String phone;
+  final String resetToken;
+
+  const ResetPasswordArgs({required this.phone, required this.resetToken});
+}
+
+class ViewAllBooksArgs {
+  final String? title;
+  final List<BookModel>? books;
+
+  const ViewAllBooksArgs({this.title, this.books});
+}
+
 class AppRouter {
   AppRouter._();
 
-  static List<Book>? _booksFromArgs(Object? args) {
-    if (args is List<Book>) return args;
-    if (args is Book) return [args];
+  static List<BookModel>? _booksFromArgs(Object? args) {
+    if (args is List<BookModel>) return args;
+    if (args is BookModel) return [args];
     return null;
   }
 
@@ -70,15 +84,17 @@ class AppRouter {
             ? args
             : OtpPageArgs(phone: args is String ? args : null);
         return MaterialPageRoute(
-          builder: (_) => OtpPage(
-            phone: otpArgs.phone,
-            purpose: otpArgs.purpose,
-          ),
+          builder: (_) =>
+              OtpPage(phone: otpArgs.phone, purpose: otpArgs.purpose),
           settings: settings,
         );
       case AppRoutes.resetPassword:
+        final args = settings.arguments;
         return MaterialPageRoute(
-          builder: (_) => const ResetPasswordPage(),
+          builder: (_) => ResetPasswordPage(
+            phone: args is ResetPasswordArgs ? args.phone : '',
+            resetToken: args is ResetPasswordArgs ? args.resetToken : '',
+          ),
           settings: settings,
         );
 
@@ -93,9 +109,7 @@ class AppRouter {
       case AppRoutes.mainShell:
         final args = settings.arguments;
         return MaterialPageRoute(
-          builder: (_) => MainShellPage(
-            initialIndex: args is int ? args : 0,
-          ),
+          builder: (_) => MainShellPage(initialIndex: args is int ? args : 0),
           settings: settings,
         );
       case AppRoutes.home:
@@ -109,12 +123,15 @@ class AppRouter {
           settings: settings,
         );
       case AppRoutes.viewAllBooks:
+        final args = settings.arguments;
         return MaterialPageRoute(
           builder: (_) => ViewAllBooksPage(
-            title: settings.arguments is String
-                ? settings.arguments as String
+            title: args is ViewAllBooksArgs
+                ? args.title
+                : args is String
+                ? args
                 : null,
-            books: _booksFromArgs(settings.arguments),
+            books: args is ViewAllBooksArgs ? args.books : _booksFromArgs(args),
           ),
           settings: settings,
         );
@@ -123,16 +140,14 @@ class AppRouter {
       case AppRoutes.bookDetails:
         final args = settings.arguments;
         return MaterialPageRoute(
-          builder: (_) => BookDetailsPage(
-            book: args is Book ? args : null,
-          ),
+          builder: (_) =>
+              BookDetailsPage(book: args is BookModel ? args : null),
           settings: settings,
         );
       case AppRoutes.bookBooking:
         return MaterialPageRoute(
-          builder: (_) => BookBookingPage(
-            books: _booksFromArgs(settings.arguments),
-          ),
+          builder: (_) =>
+              BookBookingPage(books: _booksFromArgs(settings.arguments)),
           settings: settings,
         );
 
@@ -140,16 +155,15 @@ class AppRouter {
       case AppRoutes.search:
         return MaterialPageRoute(
           builder: (_) => SearchPage(
-            initialQuery:
-                settings.arguments is String ? settings.arguments as String : '',
+            initialQuery: settings.arguments is String
+                ? settings.arguments as String
+                : '',
           ),
           settings: settings,
         );
       case AppRoutes.cart:
         return MaterialPageRoute(
-          builder: (_) => CartPage(
-            books: _booksFromArgs(settings.arguments),
-          ),
+          builder: (_) => const CartPage(),
           settings: settings,
         );
 
@@ -171,9 +185,7 @@ class AppRouter {
         );
       case AppRoutes.favorites:
         return MaterialPageRoute(
-          builder: (_) => FavoritesPage(
-            books: _booksFromArgs(settings.arguments),
-          ),
+          builder: (_) => const FavoritesPage(),
           settings: settings,
         );
       case AppRoutes.settings:
