@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'book_model(1).dart';
+import 'book_model_backend.dart';
 import 'json_parsers.dart';
 
 /// Matches Laravel `BorrowOrderItemResource`:

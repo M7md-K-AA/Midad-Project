@@ -6,6 +6,7 @@ import '../network/dio_client.dart';
 import '../services/cache_service.dart';
 import '../services/notifications_service.dart';
 import '../services/secure_storage_service.dart';
+import 'package:midad_project/services/services.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -30,7 +31,18 @@ Future<void> initServiceLocator() async {
   sl.registerFactory<ThemeBloc>(() => ThemeBloc(sl()));
 
   // 4. Feature Services (GitHub Copilot registers services here)
-  // sl.registerLazySingleton<AuthService>(() => AuthService(sl()));
+  sl.registerLazySingleton<AuthService>(() => AuthService(sl(), sl(), sl()));
+  sl.registerLazySingleton<CategoryService>(
+    () => CategoryService(sl<DioClient>()),
+  );
+  sl.registerLazySingleton<BookService>(() => BookService(sl<DioClient>()));
+  sl.registerLazySingleton<BorrowOrderService>(() => BorrowOrderService(sl()));
+  sl.registerLazySingleton<FavoriteService>(
+    () => FavoriteService(sl<DioClient>()),
+  );
+  sl.registerLazySingleton<NotificationService>(
+    () => NotificationService(sl<DioClient>()),
+  );
 
   // 5. Feature BLoCs (Antigravity registers feature BLoCs here)
   // sl.registerFactory<AuthBloc>(() => AuthBloc(sl()));

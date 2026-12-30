@@ -13,8 +13,7 @@ class ApiResponse<T> extends Equatable {
 
   factory ApiResponse.fromJson(
     Map<String, dynamic> json,
-    T Function(dynamic json)? fromData,
-  ) {
+    [T Function(dynamic)? fromData]) {
     final rawData = json['data'];
     return ApiResponse<T>(
       message: JsonParsers.asString(json['message']),
