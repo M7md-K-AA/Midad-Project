@@ -8,29 +8,37 @@ class DioClient {
   final Dio _dio;
   final SecureStorageService _secureStorage;
 
-  DioClient(this._secureStorage)
-      : _dio = Dio(
-          BaseOptions(
-            baseUrl: AppUrl.baseUrl,
-            connectTimeout: const Duration(seconds: 20),
-            receiveTimeout: const Duration(seconds: 20),
-            sendTimeout: const Duration(seconds: 20),
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-          ),
-        ) {
+  DioClient(this._secureStorage, {Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: AppUrl.baseUrl,
+              connectTimeout: const Duration(seconds: 20),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 20),
+              headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'Accept-Language': 'ar',
+              },
+            ),
+          ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          options.headers['Accept-Language'] ??=
+              _dio.options.headers['Accept-Language'] ?? 'ar';
           final token = await _secureStorage.getAccessToken();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
           handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
+          if (error.response?.statusCode == 401) {
+            await _secureStorage.clearSession();
+          }
           handler.next(error);
         },
       ),
@@ -38,12 +46,14 @@ class DioClient {
 
     if (kDebugMode) {
       _dio.interceptors.add(
-        LogInterceptor(
-          requestBody: true,
-          responseBody: true,
-        ),
+        LogInterceptor(requestBody: true, responseBody: true),
       );
     }
+  }
+
+  void setLocale(String languageCode) {
+    final normalized = languageCode.trim().isEmpty ? 'ar' : languageCode.trim();
+    _dio.options.headers['Accept-Language'] = normalized;
   }
 
   Future<Response<T>> get<T>(
