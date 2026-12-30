@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
+import 'package:midad_project/core/di/service_locator.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/helpers/responsive_helper.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
@@ -10,6 +11,7 @@ import 'package:midad_project/core/widgets/manuscript_ornaments.dart';
 import 'package:midad_project/core/widgets/midad_button.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
 import 'package:midad_project/pages/auth/widgets/auth_header.dart';
+import 'package:midad_project/core/services/cache_service.dart';
 
 class OnboardingPage extends StatefulWidget {
   /// Called when the user skips or completes onboarding.
@@ -64,7 +66,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
     super.dispose();
   }
 
-  void _finish() {
+  Future<void> _finish() async {
+    await sl<CacheService>().setHasSeenOnboarding(true);
+    if (!mounted) return;
+
     final onFinished = widget.onFinished;
     if (onFinished != null) {
       onFinished();
@@ -147,7 +152,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: _items.length,
-                  onPageChanged: (index) => setState(() => _currentIndex = index),
+                  onPageChanged: (index) =>
+                      setState(() => _currentIndex = index),
                   itemBuilder: (context, index) =>
                       _OnboardingSlide(item: _items[index]),
                 ),
@@ -216,11 +222,7 @@ class _OnboardingSlide extends StatelessWidget {
                           width: 1,
                         ),
                       ),
-                      child: Icon(
-                        item.icon,
-                        size: 52,
-                        color: colors.secondary,
-                      ),
+                      child: Icon(item.icon, size: 52, color: colors.secondary),
                     ),
                   ),
                 ),

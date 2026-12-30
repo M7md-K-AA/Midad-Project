@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:midad_project/core/di/service_locator.dart';
+import 'package:midad_project/core/network/dio_client.dart';
 import 'package:midad_project/core/blocs/theme_bloc/theme_bloc.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
@@ -23,14 +25,18 @@ class SettingsPage extends StatelessWidget {
     this.onLanguageChanged,
   });
 
-  void _changeLanguage(BuildContext context, String languageCode) {
+  Future<void> _changeLanguage(
+    BuildContext context,
+    String languageCode,
+  ) async {
     if (context.locale.languageCode == languageCode) return;
     final locale = Locale(languageCode);
+    sl<DioClient>().setLocale(languageCode);
+    await context.setLocale(locale);
+    if (!context.mounted) return;
     final onLanguageChanged = this.onLanguageChanged;
     if (onLanguageChanged != null) {
       onLanguageChanged(locale);
-    } else {
-      context.setLocale(locale);
     }
   }
 
@@ -111,13 +117,15 @@ class SettingsPage extends StatelessWidget {
                               _LanguagePill(
                                 label: AppStrings.languageEnglishShort.tr(),
                                 selected: languageCode == 'en',
-                                onTap: () => _changeLanguage(context, 'en'),
+                                onTap: () async =>
+                                    _changeLanguage(context, 'en'),
                               ),
                               const SizedBox(width: AppSizes.spacingXS),
                               _LanguagePill(
                                 label: AppStrings.languageArabicShort.tr(),
                                 selected: languageCode == 'ar',
-                                onTap: () => _changeLanguage(context, 'ar'),
+                                onTap: () async =>
+                                    _changeLanguage(context, 'ar'),
                               ),
                             ],
                           ),
@@ -131,9 +139,7 @@ class SettingsPage extends StatelessWidget {
                         BlocBuilder<ThemeBloc, ThemeState>(
                           builder: (context, themeState) {
                             return Padding(
-                              padding: const EdgeInsets.all(
-                                AppSizes.spacingM,
-                              ),
+                              padding: const EdgeInsets.all(AppSizes.spacingM),
                               child: Row(
                                 children: [
                                   Icon(
@@ -163,8 +169,10 @@ class SettingsPage extends StatelessWidget {
                                   ),
                                   Switch(
                                     value: themeState.isDark,
-                                    onChanged: (_) =>
-                                        _toggleDarkMode(context, themeState.isDark),
+                                    onChanged: (_) => _toggleDarkMode(
+                                      context,
+                                      themeState.isDark,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -186,8 +194,7 @@ class SettingsPage extends StatelessWidget {
                     decoration: AppDecorations.manuscriptCard(context),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () =>
-                          context.pushNamed(AppRoutes.changePassword),
+                      onTap: () => context.pushNamed(AppRoutes.changePassword),
                       child: Padding(
                         padding: const EdgeInsets.all(AppSizes.spacingM),
                         child: Row(

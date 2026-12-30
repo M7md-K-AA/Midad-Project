@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:midad_project/blocs/blocs.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
@@ -10,72 +12,34 @@ import 'package:midad_project/core/widgets/midad_button.dart';
 import 'package:midad_project/core/widgets/midad_states.dart';
 import 'package:midad_project/core/widgets/midad_status_label.dart';
 import 'package:midad_project/core/widgets/parchment_scaffold.dart';
-import 'package:midad_project/models/book_model.dart';
-import 'package:midad_project/models/dummy_data.dart';
+import 'package:midad_project/models/models.dart';
 import 'package:midad_project/pages/auth/widgets/auth_header.dart';
 import 'package:midad_project/pages/common/widgets/section_header.dart';
 
-class BookDetailsPage extends StatefulWidget {
-  final Book? book;
-  final bool initialFavorite;
-  final ValueChanged<bool>? onFavoriteChanged;
-  final VoidCallback? onAddToCart;
-  final VoidCallback? onBorrowNow;
+class BookDetailsPage extends StatelessWidget {
+  final BookModel? book;
 
-  const BookDetailsPage({
-    super.key,
-    this.book,
-    this.initialFavorite = false,
-    this.onFavoriteChanged,
-    this.onAddToCart,
-    this.onBorrowNow,
-  });
+  const BookDetailsPage({super.key, this.book});
 
-  @override
-  State<BookDetailsPage> createState() => _BookDetailsPageState();
-}
-
-class _BookDetailsPageState extends State<BookDetailsPage> {
-  late bool _isFavorite;
-
-  Book get _book => widget.book ?? DummyData.alMuqaddimah;
-
-  @override
-  void initState() {
-    super.initState();
-    _isFavorite = widget.initialFavorite;
-  }
-
-  void _toggleFavorite() {
-    setState(() => _isFavorite = !_isFavorite);
-    widget.onFavoriteChanged?.call(_isFavorite);
-    MidadSnackBar.showSuccess(
-      context,
-      _isFavorite
-          ? AppStrings.addedToFavorites.tr()
-          : AppStrings.removedFromFavorites.tr(),
-    );
-  }
-
-  void _addToCart() {
-    widget.onAddToCart?.call();
+  void _addToCart(BuildContext context, BookModel book) {
+    context.read<CartBloc>().add(AddBookToCart(book));
     MidadSnackBar.showSuccess(context, AppStrings.addedToCart.tr());
   }
 
-  void _borrowNow() {
-    final onBorrowNow = widget.onBorrowNow;
-    if (onBorrowNow != null) {
-      onBorrowNow();
-    } else {
-      context.pushNamed(AppRoutes.bookBooking, arguments: [_book]);
-    }
+  void _borrowNow(BuildContext context, BookModel book) {
+    context.pushNamed(AppRoutes.bookBooking, arguments: [book]);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final textTheme = context.textTheme;
-    final book = _book;
+    final selectedBook = book;
+    if (selectedBook == null) {
+      return ParchmentScaffold(
+        body: MidadErrorWidget(message: AppStrings.noData.tr()),
+      );
+    }
 
     return ParchmentScaffold(
       body: Column(
@@ -83,12 +47,21 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           MidadPageHeader(
             title: AppStrings.bookDetails.tr(),
             leading: MidadBackButton(),
-            trailing: MidadCircleIconButton(
-              icon: _isFavorite
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              tooltip: AppStrings.favorites.tr(),
-              onPressed: _toggleFavorite,
+            trailing: BlocBuilder<FavoritesBloc, FavoritesState>(
+              builder: (context, favorites) {
+                final isFavorite = favorites.favoriteIds.contains(
+                  selectedBook.id,
+                );
+                return MidadCircleIconButton(
+                  icon: isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  tooltip: AppStrings.favorites.tr(),
+                  onPressed: () => context.read<FavoritesBloc>().add(
+                    ToggleFavoriteEvent(selectedBook),
+                  ),
+                );
+              },
             ),
           ),
           Expanded(
@@ -102,12 +75,12 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Hero card frame with manuscript corner ornaments
                   ManuscriptCornerFrame(
                     size: 22,
                     opacity: 0.28,
                     inset: AppSizes.spacingXS,
-                    child: Container(width: double.infinity,
+                    child: Container(
+                      width: double.infinity,
                       padding: const EdgeInsetsDirectional.fromSTEB(
                         AppSizes.spacingL,
                         AppSizes.spacingL,
@@ -122,140 +95,89 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                             height: 200,
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerHigh,
-                              borderRadius:
-                                  BorderRadius.circular(AppSizes.radiusS),
+                              borderRadius: BorderRadius.circular(
+                                AppSizes.radiusS,
+                              ),
                               border: Border.all(
                                 color: context.isDark
                                     ? colors.outlineVariant
-                                    : colors.secondary
-                                        .withValues(alpha: 0.40),
+                                    : colors.secondary.withValues(alpha: 0.40),
                               ),
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: book.coverUrl != null &&
-                                    book.coverUrl!.isNotEmpty
-                                ? Image.network(
-                                    book.coverUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Icon(
-                                      Icons.menu_book_rounded,
-                                      size: 48,
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.menu_book_rounded,
-                                    size: 48,
-                                    color: colors.onSurfaceVariant,
-                                  ),
+                            child: Icon(
+                              Icons.menu_book_rounded,
+                              size: 48,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(height: AppSizes.spacingM),
                           Text(
-                            book.title,
+                            selectedBook.name,
                             textAlign: TextAlign.center,
                             style: textTheme.headlineMedium,
                           ),
-                          if (book.originalTitle != null) ...[
-                            const SizedBox(height: AppSizes.spacingXXS),
-                            Text(
-                              book.originalTitle!,
-                              textAlign: TextAlign.center,
-                              style: textTheme.bodyLarge,
-                            ),
-                          ],
                           const SizedBox(height: AppSizes.spacingXXS),
                           Text(
-                            '${book.author} \u2022 '
-                            '${AppStrings.editionYear.tr(args: ['${book.editionYear}'])}',
+                            selectedBook.author,
                             textAlign: TextAlign.center,
                             style: textTheme.bodyMedium,
                           ),
+                          if (selectedBook.category != null) ...[
+                            const SizedBox(height: AppSizes.spacingXXS),
+                            Text(
+                              selectedBook.category!.name,
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodySmall,
+                            ),
+                          ],
                           const SizedBox(height: AppSizes.spacingS),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: AppSizes.spacingM,
-                            runSpacing: AppSizes.spacingXS,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.star_rounded,
-                                    size: 18,
-                                    color: colors.secondary,
-                                  ),
-                                  const SizedBox(width: AppSizes.spacingXXS),
-                                  Text(
-                                    '${book.rating.toStringAsFixed(1)} '
-                                    '(${book.ratingsCount})',
-                                    style: textTheme.labelLarge?.copyWith(
-                                      color: colors.secondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              MidadStatusLabel(
-                                label: book.isAvailable
-                                    ? AppStrings.availableCopies.tr(
-                                        args: ['${book.copiesAvailable}'],
-                                      )
-                                    : AppStrings.unavailable.tr(),
-                                tone: book.isAvailable
-                                    ? MidadStatusTone.success
-                                    : MidadStatusTone.error,
-                              ),
-                            ],
+                          MidadStatusLabel(
+                            label: selectedBook.isAvailable
+                                ? AppStrings.availableCopies.tr(
+                                    args: ['${selectedBook.quantity}'],
+                                  )
+                                : AppStrings.unavailable.tr(),
+                            tone: selectedBook.isAvailable
+                                ? MidadStatusTone.success
+                                : MidadStatusTone.error,
                           ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: AppSizes.spacingL),
-
-                  // Info tiles
                   IntrinsicHeight(
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           child: _InfoTile(
-                            label: AppStrings.shelf.tr(),
-                            value: book.shelf,
-                            icon: Icons.shelves,
+                            label: AppStrings.categories.tr(),
+                            value:
+                                selectedBook.category?.name ??
+                                AppStrings.noData.tr(),
+                            icon: Icons.category_outlined,
                           ),
                         ),
                         const SizedBox(width: AppSizes.spacingXS),
                         Expanded(
                           child: _InfoTile(
-                            label: AppStrings.loanPeriod.tr(),
-                            value: AppStrings.daysCount.tr(
-                              args: ['${book.loanDays}'],
-                            ),
-                            icon: Icons.calendar_month_outlined,
-                          ),
-                        ),
-                        const SizedBox(width: AppSizes.spacingXS),
-                        Expanded(
-                          child: _InfoTile(
-                            label: AppStrings.languageLabel.tr(),
-                            value: book.language,
-                            icon: Icons.translate_rounded,
+                            label: AppStrings.copiesAvailable.tr(),
+                            value: '${selectedBook.quantity}',
+                            icon: Icons.inventory_2_outlined,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: AppSizes.spacingL),
-
-                  // Synopsis
                   SectionHeader(title: AppStrings.synopsis.tr()),
                   const SizedBox(height: AppSizes.spacingXS),
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(AppSizes.spacingM),
                     decoration: AppDecorations.manuscriptCard(context),
                     child: Text(
-                      book.synopsis,
+                      selectedBook.description ?? AppStrings.noData.tr(),
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -263,8 +185,6 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               ),
             ),
           ),
-
-          // Bottom actions
           Container(
             padding: const EdgeInsetsDirectional.fromSTEB(
               AppSizes.pagePadding,
@@ -288,7 +208,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                     label: AppStrings.addToCart.tr(),
                     icon: Icons.shopping_bag_outlined,
                     variant: MidadButtonVariant.outlined,
-                    onPressed: book.isAvailable ? _addToCart : null,
+                    onPressed: selectedBook.isAvailable
+                        ? () => _addToCart(context, selectedBook)
+                        : null,
                   ),
                 ),
                 const SizedBox(width: AppSizes.spacingS),
@@ -296,7 +218,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                   child: MidadButton(
                     label: AppStrings.borrowNow.tr(),
                     icon: Icons.menu_book_rounded,
-                    onPressed: book.isAvailable ? _borrowNow : null,
+                    onPressed: selectedBook.isAvailable
+                        ? () => _borrowNow(context, selectedBook)
+                        : null,
                   ),
                 ),
               ],
@@ -306,7 +230,6 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       ),
     );
   }
-
 }
 
 class _InfoTile extends StatelessWidget {
@@ -324,7 +247,6 @@ class _InfoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final textTheme = context.textTheme;
-
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSizes.spacingXS,

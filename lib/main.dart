@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:midad_project/core/blocs/app_bloc_observer.dart';
+import 'package:midad_project/blocs/auth_bloc/auth_bloc.dart';
+import 'package:midad_project/blocs/blocs.dart';
 import 'package:midad_project/core/blocs/theme_bloc/theme_bloc.dart';
 import 'package:midad_project/core/constants/app_assets.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
@@ -9,6 +11,7 @@ import 'package:midad_project/core/di/service_locator.dart';
 import 'package:midad_project/core/routing/app_router.dart';
 import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/theme/app_theme.dart';
+import 'package:midad_project/core/network/dio_client.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,8 +38,21 @@ class MidadApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final isArabic = context.locale.languageCode == 'ar';
 
-    return BlocProvider<ThemeBloc>(
-      create: (_) => sl<ThemeBloc>()..add(const InitTheme()),
+    sl<DioClient>().setLocale(context.locale.languageCode);
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ThemeBloc>(
+          create: (_) => sl<ThemeBloc>()..add(const InitTheme()),
+        ),
+        BlocProvider<AuthBloc>(
+          create: (_) => sl<AuthBloc>()..add(const CheckAuthStatusEvent()),
+        ),
+        BlocProvider<BooksBloc>(create: (_) => sl<BooksBloc>()),
+        BlocProvider<CartBloc>(create: (_) => sl<CartBloc>()),
+        BlocProvider<BorrowingsBloc>(create: (_) => sl<BorrowingsBloc>()),
+        BlocProvider<FavoritesBloc>(create: (_) => sl<FavoritesBloc>()),
+        BlocProvider<NotificationsBloc>(create: (_) => sl<NotificationsBloc>()),
+      ],
       child: BlocBuilder<ThemeBloc, ThemeState>(
         builder: (context, themeState) {
           return MaterialApp(
