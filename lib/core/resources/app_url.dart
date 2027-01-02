@@ -1,12 +1,7 @@
 class AppUrl {
   AppUrl._();
 
-  /// Localhost base URL — fill this in once your local backend address is ready.
-  /// Tips:
-  /// - Physical device via USB (`adb reverse tcp:8000 tcp:8000`): "http://127.0.0.1:8000/api"
-  /// - Android Emulator: "http://10.0.2.2:8000/api"
-  /// - Same Wi-Fi: "http://192.168.1.X:8000/api"
-  static const String baseUrl = "";
+  static const String baseUrl = "https://hazy-perceive-granola.ngrok-free.dev/api";
 
   // Auth Endpoints
   static const String register = "/auth/register";
@@ -21,7 +16,7 @@ class AppUrl {
   static const String categories = "/categories";
   static String categoryDetails(int id) => "/categories/$id";
 
-  // Books (supports ?category_id=&search= query params)
+  // Books
   static const String books = "/books";
   static String bookDetails(int id) => "/books/$id";
 

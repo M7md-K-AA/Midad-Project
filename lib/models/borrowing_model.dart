@@ -1,5 +1,5 @@
-import 'package:midad_project/core/enums/borrowing_status.dart';
-import 'package:midad_project/models/book_model.dart';
+import '../core/enums/borrowing_status.dart';
+import '../models/book_model.dart';
 
 /// Temporary UI placeholder model — to be replaced with backend DTOs.
 ///

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:midad_project/blocs/blocs.dart';
 import 'package:midad_project/core/constants/app_strings.dart';
-import 'package:midad_project/core/enums/borrowing_status.dart';
 import 'package:midad_project/core/extensions/context_extensions.dart';
 import 'package:midad_project/core/helpers/date_formatter.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
@@ -66,9 +65,9 @@ class _MyBorrowingsPageState extends State<MyBorrowingsPage> {
     final colors = context.colors;
     final textTheme = context.textTheme;
     final tabLabels = [
-      AppStrings.tabPending.tr(),
-      AppStrings.tabActive.tr(),
-      AppStrings.tabReturned.tr(),
+      AppStrings.tabPreparing.tr(),
+      AppStrings.tabShipped.tr(),
+      AppStrings.tabReceived.tr(),
     ];
 
     return BlocBuilder<BorrowingsBloc, BorrowingsState>(
@@ -186,23 +185,7 @@ class _BorrowingCard extends StatelessWidget {
 
   const _BorrowingCard({required this.entry});
 
-  BorrowingStatus get _status {
-    switch (entry.order.status) {
-      case BorrowOrderStatus.preparing:
-        return BorrowingStatus.pending;
-      case BorrowOrderStatus.shipped:
-        final dueDate = entry.item.dueDate;
-        if (dueDate != null &&
-            DateUtils.dateOnly(
-              dueDate,
-            ).isBefore(DateUtils.dateOnly(DateTime.now()))) {
-          return BorrowingStatus.overdue;
-        }
-        return BorrowingStatus.active;
-      case BorrowOrderStatus.received:
-        return BorrowingStatus.returned;
-    }
-  }
+  BorrowOrderStatus get _status => entry.order.status;
 
   @override
   Widget build(BuildContext context) {
@@ -275,25 +258,21 @@ class _BorrowingCard extends StatelessWidget {
     final status = _status;
     final dueDate = entry.item.dueDate;
 
-    if (status == BorrowingStatus.pending) {
-      return [
-        Text(AppStrings.statusPending.tr(), style: textTheme.bodySmall),
-        const SizedBox(height: AppSizes.spacingXS),
-        MidadStatusLabel(label: AppStrings.readyForPickupBadge.tr()),
-      ];
+    if (status == BorrowOrderStatus.preparing) {
+      return [MidadStatusLabel(label: AppStrings.statusPreparing.tr())];
     }
 
-    if (status == BorrowingStatus.returned) {
+    if (status == BorrowOrderStatus.received) {
       final returnedAt = entry.item.updatedAt ?? entry.order.updatedAt;
       final date = returnedAt == null
-          ? AppStrings.statusReturned.tr()
+          ? AppStrings.statusReceived.tr()
           : AppStrings.returnedOn.tr(
               args: [DateFormatter.formatDisplayDate(context, returnedAt)],
             );
       return [
         Text(date, style: textTheme.bodySmall),
         const SizedBox(height: AppSizes.spacingXS),
-        MidadStatusLabel(label: AppStrings.returnedOnTimeBadge.tr()),
+        MidadStatusLabel(label: AppStrings.statusReceived.tr()),
       ];
     }
 
@@ -302,15 +281,12 @@ class _BorrowingCard extends StatelessWidget {
         : AppStrings.dueOn.tr(
             args: [DateFormatter.formatDisplayDate(context, dueDate)],
           );
-    final isOverdue = status == BorrowingStatus.overdue;
     return [
       Text(dueText, style: textTheme.bodySmall),
       const SizedBox(height: AppSizes.spacingXS),
       MidadStatusLabel(
-        label: isOverdue
-            ? BorrowingStatus.overdue.labelKey.tr()
-            : AppStrings.activeLoanBadge.tr(),
-        tone: isOverdue ? MidadStatusTone.error : MidadStatusTone.success,
+        label: AppStrings.statusShipped.tr(),
+        tone: MidadStatusTone.success,
       ),
     ];
   }

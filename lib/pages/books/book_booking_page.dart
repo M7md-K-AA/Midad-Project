@@ -12,7 +12,6 @@ import 'package:midad_project/core/helpers/responsive_helper.dart';
 import 'package:midad_project/core/resources/app_sizes.dart';
 import 'package:midad_project/core/routing/app_routes.dart';
 import 'package:midad_project/core/theme/app_decorations.dart';
-import 'package:midad_project/core/widgets/manuscript_ornaments.dart';
 import 'package:midad_project/core/widgets/midad_button.dart';
 import 'package:midad_project/core/widgets/midad_states.dart';
 import 'package:midad_project/core/widgets/midad_text_field.dart';
@@ -35,9 +34,11 @@ class BookBookingPage extends StatefulWidget {
 class _BookBookingPageState extends State<BookBookingPage> {
   final _walletController = TextEditingController();
   final _walletFormKey = GlobalKey<FormState>();
+  final _locationController = TextEditingController();
+  final _locationFormKey = GlobalKey<FormState>();
 
   late DateTime _pickupDate;
-  DateTime? _returnDate;
+  final Map<int, DateTime> _returnDates = {};
   PaymentMethod? _paymentMethod;
   String? _submitError;
   bool _submitting = false;
@@ -49,15 +50,17 @@ class _BookBookingPageState extends State<BookBookingPage> {
   void initState() {
     super.initState();
     _pickupDate = widget.pickupDate ?? DateTime.now();
+    _locationController.text = AppStrings.pickupLocationValue.tr();
   }
 
   @override
   void dispose() {
     _walletController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickReturnDate() async {
+  Future<void> _pickReturnDate(int bookId) async {
     final firstDate = DateTime(
       _pickupDate.year,
       _pickupDate.month,
@@ -68,8 +71,9 @@ class _BookBookingPageState extends State<BookBookingPage> {
       _pickupDate.month,
       _pickupDate.day + 90,
     );
-    final initialDate = _returnDate != null && _returnDate!.isAfter(firstDate)
-        ? _returnDate!
+    final selectedDate = _returnDates[bookId];
+    final initialDate = selectedDate != null && selectedDate.isAfter(firstDate)
+        ? selectedDate
         : firstDate;
     final picked = await showDatePicker(
       context: context,
@@ -79,7 +83,7 @@ class _BookBookingPageState extends State<BookBookingPage> {
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _returnDate = picked;
+      _returnDates[bookId] = picked;
       _submitError = null;
     });
   }
@@ -96,8 +100,15 @@ class _BookBookingPageState extends State<BookBookingPage> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    if (_books.isEmpty) {
+      MidadSnackBar.showError(context, AppStrings.cartEmpty.tr());
+      return;
+    }
+
+    final returnDates = [for (final book in _books) _returnDates[book.id]];
     final error = AppValidators.validateBookingSubmission(
-      returnDate: _returnDate,
+      location: _locationController.text.trim(),
+      returnDates: returnDates,
       paymentMethod: _paymentMethod,
       pickupDate: _pickupDate,
       walletPhone: _walletController.text.trim(),
@@ -106,19 +117,21 @@ class _BookBookingPageState extends State<BookBookingPage> {
     if (error != null) {
       final method = _paymentMethod;
       final isWalletError =
-          method != null && method.requiresWalletPhone && _returnDate != null;
+          method != null &&
+          method.requiresWalletPhone &&
+          returnDates.isNotEmpty &&
+          returnDates.every((date) => date != null);
       setState(() => _submitError = error);
-      if (isWalletError) {
+      if (_locationController.text.trim().isEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _locationFormKey.currentState?.validate();
+        });
+      } else if (isWalletError) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _walletFormKey.currentState?.validate();
         });
       }
       MidadSnackBar.showError(context, error);
-      return;
-    }
-
-    if (_books.isEmpty) {
-      MidadSnackBar.showError(context, AppStrings.cartEmpty.tr());
       return;
     }
 
@@ -128,7 +141,7 @@ class _BookBookingPageState extends State<BookBookingPage> {
     context.read<BorrowingsBloc>().add(
       CreateBorrowOrderEvent(
         CreateBorrowOrderRequestModel(
-          location: AppStrings.pickupLocationValue.tr(),
+          location: _locationController.text.trim(),
           paymentInfo: paymentMethod.requiresWalletPhone
               ? '${paymentMethod.apiValue}:$walletPhone'
               : paymentMethod.apiValue,
@@ -136,7 +149,7 @@ class _BookBookingPageState extends State<BookBookingPage> {
             for (final book in _books)
               CreateBorrowOrderItemRequestModel(
                 bookId: book.id,
-                dueDate: _returnDate!,
+                dueDate: _returnDates[book.id]!,
               ),
           ],
         ),
@@ -161,8 +174,8 @@ class _BookBookingPageState extends State<BookBookingPage> {
             arguments: SuccessPageArgs(
               title: AppStrings.successBookingTitle.tr(),
               subtitle: AppStrings.successBookingSubtitle.tr(),
-              buttonLabel: AppStrings.goToBorrowings.tr(),
-              nextRoute: AppRoutes.myBorrowings,
+              buttonLabel: AppStrings.goToHome.tr(),
+              nextRoute: AppRoutes.mainShell,
               icon: Icons.event_available_rounded,
             ),
           );
@@ -273,38 +286,34 @@ class _BookBookingPageState extends State<BookBookingPage> {
                         ],
                       ),
                       const SizedBox(height: AppSizes.spacingXS),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _DateTile(
-                              label: AppStrings.pickupDate.tr(),
-                              value: DateFormatter.formatDisplayDate(
-                                context,
-                                _pickupDate,
-                              ),
-                              icon: Icons.calendar_today_rounded,
-                            ),
-                          ),
-                          const SizedBox(width: AppSizes.spacingS),
-                          Expanded(
-                            child: _DateTile(
-                              label: AppStrings.returnDate.tr(),
-                              value: _returnDate == null
-                                  ? AppStrings.selectReturnDate.tr()
-                                  : DateFormatter.formatDisplayDate(
-                                      context,
-                                      _returnDate!,
-                                    ),
-                              icon: Icons.event_rounded,
-                              isPlaceholder: _returnDate == null,
-                              isRequired: true,
-                              hasError:
-                                  _submitError != null && _returnDate == null,
-                              onTap: _pickReturnDate,
-                            ),
-                          ),
-                        ],
+                      _DateTile(
+                        label: AppStrings.pickupDate.tr(),
+                        value: DateFormatter.formatDisplayDate(
+                          context,
+                          _pickupDate,
+                        ),
+                        icon: Icons.calendar_today_rounded,
                       ),
+                      const SizedBox(height: AppSizes.spacingS),
+                      for (final book in books) ...[
+                        _DateTile(
+                          label: '${AppStrings.returnDate.tr()} - ${book.name}',
+                          value: _returnDates[book.id] == null
+                              ? AppStrings.selectReturnDate.tr()
+                              : DateFormatter.formatDisplayDate(
+                                  context,
+                                  _returnDates[book.id]!,
+                                ),
+                          icon: Icons.event_rounded,
+                          isPlaceholder: _returnDates[book.id] == null,
+                          isRequired: true,
+                          hasError:
+                              _submitError != null &&
+                              _returnDates[book.id] == null,
+                          onTap: () => _pickReturnDate(book.id),
+                        ),
+                        const SizedBox(height: AppSizes.spacingXS),
+                      ],
                       const SizedBox(height: AppSizes.spacingL),
 
                       // Payment method
@@ -369,50 +378,19 @@ class _BookBookingPageState extends State<BookBookingPage> {
 
                       const SizedBox(height: AppSizes.spacingM),
 
-                      // Pickup location summary card
-                      Container(
-                        padding: const EdgeInsets.all(AppSizes.spacingM),
-                        decoration: AppDecorations.manuscriptCard(context),
-                        child: Stack(
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  size: 22,
-                                  color: colors.secondary,
-                                ),
-                                const SizedBox(width: AppSizes.spacingS),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppStrings.pickupLocationValue.tr(),
-                                        style: textTheme.titleSmall,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        AppStrings.pickupHoursValue.tr(),
-                                        style: textTheme.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            PositionedDirectional(
-                              top: 0,
-                              end: 0,
-                              child: IgnorePointer(
-                                child: ManuscriptOrnament(
-                                  size: 20,
-                                  opacity: 0.28,
-                                ),
-                              ),
-                            ),
-                          ],
+                      Form(
+                        key: _locationFormKey,
+                        child: MidadTextField(
+                          controller: _locationController,
+                          label: AppStrings.pickupDetails.tr(),
+                          hint: AppStrings.pickupLocationValue.tr(),
+                          prefixIcon: Icons.location_on_outlined,
+                          validator: AppValidators.validateRequired,
+                          onChanged: (_) {
+                            if (_submitError != null) {
+                              setState(() => _submitError = null);
+                            }
+                          },
                         ),
                       ),
                     ],
